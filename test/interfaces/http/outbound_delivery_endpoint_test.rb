@@ -128,7 +128,84 @@ class OutboundDeliveryEndpointTest < Minitest::Test
     assert_equal "bot.telegram.delivery.invalid", JSON.parse(response.body).dig("error", "code")
   end
 
+  def test_private_delivery_rejects_groups_topics_and_non_message_payloads
+    app = private_endpoint(@sender)
+    invalid_fields = [
+      {"chat_id" => -100123},
+      {"chat_id" => "@channel"},
+      {"message_thread_id" => 42},
+      {"text" => "  "},
+      {"text" => "x" * 4_097},
+      {"idempotency_key" => "delivery-1"},
+      {"reply_markup" => {}}
+    ]
+
+    invalid_fields.each do |fields|
+      assert_equal 400, private_request(app, fields).status, fields.keys.join(", ")
+    end
+    assert_equal 400, private_request(app, {}, body: "[]").status
+    refute @sender.request
+  end
+
+  def test_private_delivery_replays_the_receipt_and_rejects_changes_to_the_message
+    requests = []
+    sender = Object.new
+    sender.define_singleton_method(:deliver_message) do |**fields|
+      requests << fields
+      PrismBot::Domain::DeliveryResult.new(provider_message_id: 12345, idempotency_key: fields.fetch(:idempotency_key))
+    end
+    app = private_endpoint(sender)
+
+    first = private_request(app)
+    retry_response = private_request(app)
+    conflict = private_request(app, {"chat_id" => 5678})
+
+    assert_equal 200, first.status
+    assert_equal first.body, retry_response.body
+    assert_equal 400, conflict.status
+    assert_equal "bot.delivery.idempotency_key.conflict", JSON.parse(conflict.body).dig("error", "code")
+    assert_equal 1, requests.length
+    assert_equal 1234, requests.first.fetch(:chat_id)
+  end
+
+  def test_private_delivery_retries_after_a_transient_sender_failure
+    attempts = 0
+    sender = Object.new
+    sender.define_singleton_method(:deliver_message) do |**fields|
+      attempts += 1
+      if attempts == 1
+        raise PrismBot::MessageDeliveryError.new("bot.telegram.unavailable", "Telegram is unavailable")
+      end
+
+      PrismBot::Domain::DeliveryResult.new(provider_message_id: 12345, idempotency_key: fields.fetch(:idempotency_key))
+    end
+    app = private_endpoint(sender)
+
+    assert_equal 502, private_request(app).status
+    assert_equal 200, private_request(app).status
+    assert_equal 2, attempts
+  end
+
   private
+
+  def private_endpoint(sender)
+    PrismBot::Interfaces::HTTP::OutboundDeliveryEndpoint.new(
+      secret: PrismBot::Interfaces::HTTP::SharedSecret.new("d" * 32),
+      message_sender: sender,
+      max_body_bytes: 16_384,
+      private_chat_only: true
+    )
+  end
+
+  def private_request(app, fields = {}, body: nil)
+    payload = {"chat_id" => 1234, "message_thread_id" => nil, "text" => "Hello", "idempotency_key" => "a" * 64}
+    Rack::MockRequest.new(app).post(
+      "/api/v1/delivery",
+      "CONTENT_TYPE" => "application/json",
+      "HTTP_X_PRISM_BOT_DELIVERY_SECRET" => "d" * 32,
+      input: body || JSON.generate(payload.merge(fields))
+    )
+  end
 
   def request(secret, body)
     Rack::MockRequest.new(@app).post(
