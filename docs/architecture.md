@@ -39,6 +39,21 @@ flowchart TD
 | `adapters` | Hub HTTP, Telegram Bot API calls, Hub response validation, explicit port implementations | Publication decisions or Telegram identity semantics |
 | `bootstrap` | Environment parsing, infrastructure construction, client composition | Runtime product behaviour |
 
+## Private outbound delivery
+
+Clients with a private-chat delivery surface can mount
+`PrismBot::Interfaces::HTTP::OutboundDeliveryEndpoint` with
+`private_chat_only: true`, their shared secret, an outbound message sender,
+and a request body limit. The endpoint accepts plain text for a positive
+Telegram chat ID, a null thread ID, and a 64-character lowercase hex
+idempotency key. The caller is responsible for authorizing the recipient
+before requesting delivery.
+
+An identical retry returns the original receipt while it is in the current
+process's bounded cache. Reusing a key for different text or a different
+recipient returns HTTP 400. Failed sends leave the key available for retry.
+A restart, eviction, or lost Telegram response can still result in a duplicate.
+
 ## Client composition contract
 
 `PrismBot::Bootstrap.build` accepts a client object that responds to `call` and

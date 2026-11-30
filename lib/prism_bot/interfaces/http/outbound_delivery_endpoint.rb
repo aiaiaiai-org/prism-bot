@@ -10,8 +10,12 @@ module PrismBot
           "content-type" => "application/json; charset=utf-8"
         }.freeze
         DELIVERY_HEADER = "HTTP_X_PRISM_BOT_DELIVERY_SECRET".freeze
+        PRIVATE_MESSAGE_FIELDS = %w[chat_id idempotency_key message_thread_id text].freeze
+        PRIVATE_DELIVERY_KEY = /\A[0-9a-f]{64}\z/
+        MAX_PRIVATE_TEXT_CHARACTERS = 4_096
+        MAX_PRIVATE_RECEIPTS = 10_000
 
-        def initialize(secret:, message_sender:, max_body_bytes:)
+        def initialize(secret:, message_sender:, max_body_bytes:, private_chat_only: false)
           @secret = secret
           @message_sender = message_sender
           @max_body_bytes = Integer(max_body_bytes)
@@ -21,6 +25,9 @@ module PrismBot
               "delivery body limit must be positive"
             )
           end
+          @private_chat_only = private_chat_only
+          @receipts = {}
+          @receipt_lock = Mutex.new
         end
 
         def call(environment)
@@ -34,18 +41,25 @@ module PrismBot
             return response(415, "status" => "error", "error" => {"code" => "bot.content_type.invalid"})
           end
 
-          source = environment.fetch("rack.input").read(@max_body_bytes + 1)
+          source = environment.fetch("rack.input").read(@max_body_bytes + 1).to_s
           if source.bytesize > @max_body_bytes
             return response(413, "status" => "error", "error" => {"code" => "bot.payload.too_large"})
           end
 
           value = JSON.parse(source)
-          result = @message_sender.deliver_message(
+          raise TypeError unless value.is_a?(Hash)
+
+          message = {
             chat_id: value.fetch("chat_id"),
             text: value.fetch("text"),
             idempotency_key: value.fetch("idempotency_key"),
             message_thread_id: value["message_thread_id"]
-          )
+          }
+          result = if @private_chat_only
+            deliver_private(value, message)
+          else
+            @message_sender.deliver_message(**message)
+          end
 
           response(
             200,
@@ -79,8 +93,40 @@ module PrismBot
 
         private
 
+        def deliver_private(value, message)
+          chat_id = message.fetch(:chat_id)
+          text = message.fetch(:text)
+          key = message.fetch(:idempotency_key)
+          unless value.keys.sort == PRIVATE_MESSAGE_FIELDS &&
+              chat_id.is_a?(Integer) && chat_id.positive? && message[:message_thread_id].nil? &&
+              text.is_a?(String) && !text.strip.empty? && text.length <= MAX_PRIVATE_TEXT_CHARACTERS &&
+              key.is_a?(String) && PRIVATE_DELIVERY_KEY.match?(key)
+            raise InputError.new("bot.delivery.request.invalid", "private Telegram delivery is invalid")
+          end
+
+          fingerprint = Digest::SHA256.hexdigest(JSON.generate([chat_id, text]))
+          @receipt_lock.synchronize do
+            receipt = @receipts[key]
+            if receipt
+              unless receipt.first == fingerprint
+                raise InputError.new("bot.delivery.idempotency_key.conflict", "delivery key already used for a different message")
+              end
+              return receipt.last
+            end
+
+            result = @message_sender.deliver_message(**message)
+            unless result.is_a?(Domain::DeliveryResult) && result.idempotency_key == key
+              raise MessageDeliveryError.new("bot.delivery.receipt.invalid", "sender returned an invalid delivery receipt")
+            end
+
+            @receipts.shift while @receipts.size >= MAX_PRIVATE_RECEIPTS
+            @receipts[key] = [fingerprint, result]
+            result
+          end
+        end
+
         def media_type(value)
-          String(value).split(";", 2).first.strip.downcase
+          String(value).split(";", 2).first.to_s.strip.downcase
         end
 
         def response(status, value)
