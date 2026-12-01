@@ -16,6 +16,8 @@ module PrismBot
         def initialize(token:, transport:)
           @endpoint = api_url(token, "sendMessage")
           @answer_endpoint = api_url(token, "answerCallbackQuery")
+          @edit_endpoint = api_url(token, "editMessageText")
+          @delete_endpoint = api_url(token, "deleteMessage")
           @transport = transport
         end
 
@@ -36,6 +38,31 @@ module PrismBot
             location_request: validate_location_request!(location_request)
           )
           nil
+        end
+
+        def send_tracked_message(chat_id:, text:, reply_markup: nil)
+          body = {"chat_id" => chat_id, "text" => truncate(String(text))}
+          body["reply_markup"] = reply_markup if reply_markup
+          {"message_id" => provider_message_id(request(@endpoint, body))}
+        end
+
+        def edit_message_text(chat_id:, message_id:, text:, reply_markup: nil)
+          body = {"chat_id" => chat_id, "message_id" => message_id, "text" => truncate(String(text))}
+          body["reply_markup"] = reply_markup if reply_markup
+          request(@edit_endpoint, body, code: "bot.telegram.edit_failed", message: "Telegram rejected the edit") do |status, value|
+            if status == 400
+              description = value["description"].to_s
+              return true if description.include?("message is not modified")
+              return false if description.include?("message to edit not found")
+            end
+          end
+          true
+        end
+
+        def delete_message(chat_id:, message_id:)
+          request(@delete_endpoint, {"chat_id" => chat_id, "message_id" => message_id},
+            code: "bot.telegram.delete_failed", message: "Telegram rejected message removal")
+          true
         end
 
         def answer_callback_query(callback_query_id:, text: nil)
@@ -89,6 +116,7 @@ module PrismBot
           value = parse_response(response.body)
           return value if response.status == 200 && value["ok"] == true
 
+          yield response.status, value if block_given?
           raise_delivery_error(response.status, value, code: code, message: message)
         rescue TransportError => error
           raise error if error.is_a?(MessageDeliveryError)

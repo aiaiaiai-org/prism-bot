@@ -63,6 +63,7 @@ require_relative "prism_bot/adapters/telegram/private_reply_sender"
 require_relative "prism_bot/interfaces/http/shared_secret"
 require_relative "prism_bot/interfaces/http/outbound_delivery_endpoint"
 
+require_relative "prism_bot/channels/telegram/message_lifecycle"
 require_relative "prism_bot/channels/telegram/surface_context"
 require_relative "prism_bot/channels/telegram/context_card"
 require_relative "prism_bot/channels/telegram/callback_context"

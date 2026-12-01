@@ -9,6 +9,7 @@ module PrismBot
         :default_voice_profile,
         :dispatch_policy,
         :message_sender,
+        :message_lifecycle,
         :ephemeral_message_sender,
         :voice_sender,
         :chat_member_lookup,
@@ -28,7 +29,8 @@ module PrismBot
         chat_member_lookup:,
         list_channels:,
         publish_publication:,
-        bot_lifecycle:
+        bot_lifecycle:,
+        message_lifecycle: nil
       )
         @instance_id = immutable_string(instance_id)
         @default_channel_ids = default_channel_ids.map { immutable_string(_1) }.freeze
@@ -36,6 +38,7 @@ module PrismBot
         @default_voice_profile = optional_string(default_voice_profile)
         @dispatch_policy = immutable_string(dispatch_policy)
         @message_sender = service(message_sender, :send_message)
+        @message_lifecycle = message_lifecycle
         @ephemeral_message_sender = capabilities(ephemeral_message_sender, %i[send_ephemeral_message edit_ephemeral_message delete_ephemeral_message])
         @voice_sender = capabilities(voice_sender, %i[send_ephemeral_voice send_public_voice])
         @chat_member_lookup = capabilities(chat_member_lookup, %i[chat_membership own_membership])

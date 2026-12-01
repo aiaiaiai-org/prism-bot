@@ -13,6 +13,31 @@ class TelegramBotApiClientTest < Minitest::Test
     PrismBot::Adapters::Telegram::BotApiClient.new(token: "test-token", transport: transport)
   end
 
+  def test_replaces_a_chat_message_and_clears_the_private_command
+    transport = success_transport
+    lifecycle = PrismBot::Channels::Telegram::MessageLifecycle.new(
+      telegram: client(transport), delivery_error: PrismBot::MessageDeliveryError, logger: nil
+    )
+    markup = {"inline_keyboard" => []}
+    assert_equal 321, lifecycle.replace(chat_id: 19, previous_id: 13, text: "New", reply_markup: markup)
+    lifecycle.clear_command({"chat" => {"type" => "private", "id" => 19}, "from" => {"id" => 19}, "message_id" => 14})
+    lifecycle.clear_command({"chat" => {"type" => "group", "id" => -19}, "from" => {"id" => 19}, "message_id" => 15})
+
+    assert_equal %w[sendMessage deleteMessage deleteMessage], transport.calls.map { File.basename(_1.fetch(:url)) }
+    assert_equal markup, JSON.parse(transport.calls.fetch(0).fetch(:body)).fetch("reply_markup")
+    assert_equal [13, 14], transport.calls.drop(1).map { JSON.parse(_1.fetch(:body)).fetch("message_id") }
+  end
+
+  def test_edit_distinguishes_identical_text_from_a_missing_message
+    {"message is not modified" => true, "message to edit not found" => false}.each do |description, expected|
+      transport = PrismBotTestSupport::FakeTransport.new(
+        status: 400, body: JSON.generate("ok" => false, "description" => description)
+      )
+      assert_equal expected, client(transport).edit_message_text(chat_id: 19, message_id: 321, text: "New")
+      assert_equal "editMessageText", File.basename(transport.calls.fetch(0).fetch(:url))
+    end
+  end
+
   def test_delivers_to_forum_topic_and_returns_provider_identity
     transport = success_transport
     result = client(transport).deliver_message(
