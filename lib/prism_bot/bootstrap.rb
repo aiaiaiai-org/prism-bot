@@ -38,6 +38,9 @@ module PrismBot
         default_voice_profile: configuration.default_voice_profile,
         dispatch_policy: configuration.dispatch_policy,
         message_sender: reply_sender,
+        message_lifecycle: Channels::Telegram::MessageLifecycle.new(
+          telegram: message_sender, delivery_error: MessageDeliveryError, logger: logger
+        ),
         ephemeral_message_sender: ephemeral_sender,
         voice_sender: ephemeral_sender,
         chat_member_lookup: Adapters::Telegram::ChatMemberClient.new(
