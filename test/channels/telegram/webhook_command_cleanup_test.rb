@@ -76,7 +76,7 @@ class WebhookCommandCleanupTest < Minitest::Test
         "context" => telegram::Handlers::Context.new(message_sender: sender, presenter: presenter),
         "pending" => ->(update:, arguments:) { :queued }
       },
-      fallback: ->(update:, arguments:) {}
+      fallback: ->(update:, arguments:) { }
     )
     lifecycle = telegram::MessageLifecycle.new(
       telegram: sender, delivery_error: PrismBot::MessageDeliveryError, logger: nil
