@@ -134,6 +134,8 @@ increment.
 
 ## Configuration
 
+See [Message and webhook limits](docs/message-limits.md) for the distinction between local request caps and provider-specific limits.
+
 Set every value from `.env.example` in the process environment. The Hub service
 principal used by this bot must have `actors:onboard`, `actors:resolve`,
 `bot_instances:read`, and `bot_instances:manage`, plus the channel/publication
