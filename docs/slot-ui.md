@@ -36,8 +36,7 @@ edit an auxiliary item to a final state or remove it, as appropriate.
 
 No slot owns authorization, product data, or real-world event logic. The
 engine handles message identity, ordering, updates, and cleanup. Product
-code supplies content, lifecycle, permissions, and scope. Thread or group
-access is a separate policy. This contract does not require Ruby and Rust
+code supplies content, lifecycle, permissions, and scope. [Command scope](telegram-surface-context.md#command-scope) is a separate policy. This contract does not require Ruby and Rust
 to execute inside one another.
 
 ## Proposed runtime choices

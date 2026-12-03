@@ -19,6 +19,27 @@ The parser preserves this context from text `message` and `channel_post` updates
 
 An empty allowlist preserves allow-all ingress but does not authorize channel notices: channel posts are acknowledged silently. Other channel posts are also acknowledged without a reply. Explicitly allowlisted notices are not rate-limited by this policy; the allowlist is an operator trust boundary, not a per-chat quota. Existing outbound channel delivery remains available independently of interactive channel management.
 
+## Command scope
+
+A command's scope says **where it can be invoked**. Declare it per command,
+independently of who is authorized to use it and how the reply is delivered.
+This is a client-composition contract; this document does not change the
+current runtime or grant access to new surfaces.
+
+| Scope | Allowed invocation |
+| --- | --- |
+| Private only | An authorized conversation between the person and the bot, including its private topics when the client enables them. |
+| Group only | An eligible group or supergroup, including its forum topics unless restricted further. |
+| Topic only | An eligible topic; a product may narrow this to a particular group or topic binding. The root chat is not included. |
+| Global | Every interactive surface enabled for that client. It does not enable new chats, channels, or topics or grant actor permissions. |
+
+Scope is checked against the incoming surface, and actor permissions and bot
+lifecycle still apply independently. A command invoked outside its permitted
+scope does not run its handler or change state. Hiding a command from a
+provider menu is not access control. A reply visible to only one member can
+still originate from a group-only command: Hubot's `/whisper_private` is group-
+only, not a command for a private chat with the bot.
+
 ## Context Card
 
 The shared composition adds `/context`; `/start` prepends the same card to onboarding copy. Both retain existing actor authorization. Like `/help`, `/context` bypasses the lifecycle status lookup and remains available while paused or disabled; it grants no publishing or binding capability. The card shows Prism, the chat title or surface label, surface type, chat ID, optional topic ID, and `Прив’язка Hub: не перевірена`. Rendering is bounded plain text; chat titles cannot inject new lines or Telegram markup.
