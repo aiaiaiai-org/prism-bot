@@ -77,6 +77,28 @@ Bank is a recommendation, not a binding decision for Trading Lab. The
 profile does not implement provider linking, add group functions, or change
 any notification contract.
 
+## Replacing a command that showed no result
+
+An action may finish without presenting anything to the person. A result
+can be a new visible message or an update to a visible panel. A webhook
+acknowledgment, an empty handler return, or an asynchronous job being
+queued is not by itself a visible result. In particular, a command that
+is still running is not a finished command with no result.
+
+In a surface where cleanup is allowed, keep at most one previous finished
+command with no visible result as the cleanup candidate. When the same
+actor sends the next recognized, authorized command in that same bot
+instance, chat, and topic, attempt to remove the previous command's
+message. Run the new command normally even if removal fails. This
+replaces the old command in the conversation only: it does not cancel,
+repeat, or undo the old action and does not replace the main panel.
+
+Do not remove another actor's message, a result message, ordinary text,
+or a command from a different scope. A duplicate delivery of the same
+update is not a new command. Automatic cleanup is off in groups unless a
+concrete product explicitly enables it for that surface. If a command does
+show a result, the existing cleanup-after-reply rule applies instead.
+
 ## Conformance cases
 
 1. Create a panel; navigate twice. The provider message ID stays unchanged.
@@ -89,3 +111,6 @@ any notification contract.
    another's slots.
 7. Ten position updates may edit ten distinct entity messages without
    creating or replacing a main panel.
+8. A finished command with no visible result is removed when the next
+   authorized command arrives in the same scope. Cleanup failure must not
+   prevent that command from running. An in-flight command is not removed.
