@@ -43,10 +43,16 @@ class WebhookCommandCleanupTest < Minitest::Test
   end
 
   def test_delete_failure_does_not_resend_the_result
-    calls = []
-    app = build_app(calls:, cleanup_fails: true)
-    assert_equal 200, app.call(webhook_environment(payload)).first
-    assert_equal [[:reply, 7], [:delete, 7, 94]], calls
+    errors = [
+      RuntimeError.new("unexpected cleanup failure"),
+      PrismBot::MessageDeliveryError.new("bot.telegram.delete_failed", "Telegram rejected message removal")
+    ]
+    errors.each do |error|
+      calls = []
+      app = build_app(calls:, cleanup_error: error)
+      assert_equal 200, app.call(webhook_environment(payload)).first
+      assert_equal [[:reply, 7], [:delete, 7, 94]], calls
+    end
   end
 
   private
@@ -58,7 +64,7 @@ class WebhookCommandCleanupTest < Minitest::Test
     data
   end
 
-  def build_app(calls:, delivery_fails: false, cleanup_fails: false)
+  def build_app(calls:, delivery_fails: false, cleanup_error: nil)
     sender = FakeMessageSender.new
     sender.define_singleton_method(:send_message) do |chat_id:, **|
       calls << [:reply, chat_id]
@@ -66,7 +72,7 @@ class WebhookCommandCleanupTest < Minitest::Test
     end
     sender.define_singleton_method(:delete_message) do |chat_id:, message_id:|
       calls << [:delete, chat_id, message_id]
-      raise "test cleanup failure" if cleanup_fails
+      raise cleanup_error if cleanup_error
     end
     telegram = PrismBot::Channels::Telegram
     presenter = telegram::ResultPresenter.new
