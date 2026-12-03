@@ -29,3 +29,5 @@ outgoing text and, if applicable, the encoded JSON size separately.
 
 This document does not add WhatsApp or Viber adapters, change today's defaults,
 or imply parity for editing, deleting, or private visibility.
+
+<!-- © 2026 aiaiaiai · aiaiaiai.org -->

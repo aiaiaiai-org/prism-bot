@@ -58,3 +58,5 @@ For the existing Ruby implementation, evolve the current
 `channels/telegram` boundary and keep the provider API implementation behind
 its ports. Do not move working files just to match a folder diagram. Other
 runtimes may implement the same behavior contract without embedding Ruby.
+
+<!-- © 2026 aiaiaiai · aiaiaiai.org -->
