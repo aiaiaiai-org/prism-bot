@@ -15,6 +15,7 @@ module PrismBot
               **update.reply_target,
               text: @presenter.context_card(update.surface_context)
             )
+            CommandRouter::REPLY_DELIVERED
           end
         end
       end

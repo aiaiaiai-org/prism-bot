@@ -12,6 +12,7 @@ module PrismBot
 
           def call(update:, arguments:)
             @message_sender.send_message(**update.reply_target, text: @presenter.help)
+            CommandRouter::REPLY_DELIVERED
           end
         end
       end
