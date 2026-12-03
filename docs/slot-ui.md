@@ -114,3 +114,5 @@ show a result, the existing cleanup-after-reply rule applies instead.
 8. A finished command with no visible result is removed when the next
    authorized command arrives in the same scope. Cleanup failure must not
    prevent that command from running. An in-flight command is not removed.
+
+<!-- © 2026 aiaiaiai · aiaiaiai.org -->
