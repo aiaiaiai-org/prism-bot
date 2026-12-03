@@ -4,6 +4,10 @@ module PrismBot
   module Channels
     module Telegram
       class CommandRouter
+        # Return only after the command's synchronous reply was accepted. A
+        # queued response, an error, or an ordinary return must not clear input.
+        REPLY_DELIVERED = Object.new.freeze
+
         def initialize(handlers:, fallback:)
           @handlers = handlers.transform_keys { String(_1).downcase }.freeze
           @fallback = fallback

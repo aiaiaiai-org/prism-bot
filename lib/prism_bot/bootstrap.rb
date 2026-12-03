@@ -31,6 +31,9 @@ module PrismBot
       lifecycle = Channels::Telegram::LifecycleController.new(
         bot_lifecycle: bot_lifecycle
       )
+      message_lifecycle = Channels::Telegram::MessageLifecycle.new(
+        telegram: message_sender, delivery_error: MessageDeliveryError, logger: logger
+      )
       services = Client::Services.new(
         instance_id: configuration.instance_id,
         default_channel_ids: configuration.default_channel_ids,
@@ -38,9 +41,7 @@ module PrismBot
         default_voice_profile: configuration.default_voice_profile,
         dispatch_policy: configuration.dispatch_policy,
         message_sender: reply_sender,
-        message_lifecycle: Channels::Telegram::MessageLifecycle.new(
-          telegram: message_sender, delivery_error: MessageDeliveryError, logger: logger
-        ),
+        message_lifecycle: message_lifecycle,
         ephemeral_message_sender: ephemeral_sender,
         voice_sender: ephemeral_sender,
         chat_member_lookup: Adapters::Telegram::ChatMemberClient.new(
@@ -103,6 +104,7 @@ module PrismBot
         logger: logger,
         max_body_bytes: configuration.max_webhook_bytes,
         delivery_endpoint: delivery_endpoint,
+        message_lifecycle: message_lifecycle,
         callback_answerer: message_sender,
         observation_parser: composition.observers.empty? ? nil : Channels::Telegram::ObservationParser.new,
         observer: composition.observers.empty? ? nil : Channels::Telegram::ObserverChain.new(

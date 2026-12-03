@@ -21,6 +21,7 @@ module PrismBot
           logger:,
           max_body_bytes:,
           delivery_endpoint: nil,
+          message_lifecycle: nil,
           callback_answerer: nil,
           observation_parser: nil,
           observer: nil
@@ -36,6 +37,7 @@ module PrismBot
           @logger = logger
           @max_body_bytes = Integer(max_body_bytes)
           @delivery_endpoint = delivery_endpoint
+          @message_lifecycle = message_lifecycle
           @callback_answerer = callback_answerer
           @observation_parser = observation_parser
           @observer = observer
@@ -115,7 +117,8 @@ module PrismBot
             return accepted
           end
 
-          @command_router.call(authorized_update)
+          result = @command_router.call(authorized_update)
+          clear_delivered_command(value, authorized_update, result)
           accepted
         rescue JSON::ParserError
           response(400, "status" => "error", "error" => {"code" => "bot.json.invalid"})
@@ -132,6 +135,20 @@ module PrismBot
           accepted
         ensure
           answer_callback(update)
+        end
+
+        def clear_delivered_command(value, update, result)
+          return unless @message_lifecycle && result.equal?(CommandRouter::REPLY_DELIVERED)
+          return if update.private? || !Command.parse(update.text)
+
+          message = value["message"]
+          return unless message.is_a?(Hash)
+
+          @message_lifecycle.clear_command(message)
+        rescue StandardError => error
+          # The response has already been delivered: do not retry it or send
+          # a second message merely because best-effort cleanup failed.
+          @logger.warn("telegram_webhook command_cleanup_failed class=#{error.class.name}")
         end
 
         # Group content goes to observers before, and independently of, command handling: the same

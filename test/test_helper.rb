@@ -335,6 +335,7 @@ module PrismBotTestSupport
     allowed_chat_ids: [],
     max_body_bytes: 1024,
     callback_answerer: nil,
+    message_lifecycle: nil,
     observation_parser: nil,
     observer: nil,
     logger: Logger.new(StringIO.new),
@@ -365,6 +366,7 @@ module PrismBotTestSupport
       logger: logger,
       max_body_bytes: max_body_bytes,
       callback_answerer: callback_answerer,
+      message_lifecycle: message_lifecycle,
       observation_parser: observation_parser,
       observer: observer
     )

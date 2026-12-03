@@ -25,6 +25,18 @@ The shared composition adds `/context`; `/start` prepends the same card to onboa
 
 The card deliberately does not claim that a Hub binding exists. Binding creation, binding authorization, persisted topic metadata, Porter routing, and module activation need their own Hub/Porter contracts; this slice neither creates local substitutes nor calls an invented Hub API.
 
+## Clearing a command after its reply
+
+A synchronous command handler may opt in by returning
+`PrismBot::Channels::Telegram::CommandRouter::REPLY_DELIVERED` only after its
+result is accepted by the reply transport. The shared webhook then attempts
+to remove just the incoming, user-authored command in the user's private
+bot chat. Built-in `/help` and `/context` use this flow. Result messages,
+groups and topics within groups, ephemeral commands, callback presses,
+unknown commands, and input after a failed or merely queued response are
+not automatically removed. Cleanup errors do not resend the result.
+This is chat hygiene, not a guarantee of privacy or erasure.
+
 ## Reply and state integration
 
 All shared command responses, lifecycle notices, and handled-error replies use the incoming `reply_target`. The message sender accepts optional `message_thread_id`; omitting it preserves the existing root-chat payload and truncation behaviour.
