@@ -132,6 +132,10 @@ The current Telegram publication handler creates a `post` variant only. Story an
 media input are not simulated: live provider composition is a separate Prism/Hub
 increment.
 
+## Channel adapters
+
+See the proposed [channel adapter boundary](docs/channel-adapters.md) and [provider message and webhook limits](docs/message-limits.md).
+
 ## Configuration
 
 Set every value from `.env.example` in the process environment. The Hub service
