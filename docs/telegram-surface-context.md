@@ -40,6 +40,27 @@ provider menu is not access control. A reply visible to only one member can
 still originate from a group-only command: Hubot's `/whisper_private` is group-
 only, not a command for a private chat with the bot.
 
+## Command visibility and roles
+
+A product may declare which roles see a command. Build the in-bot command
+menu from the intersection of the current conversation scope and what the
+actor may execute. Do not use a shared or public provider menu to advertise
+commands intended for a particular user's role.
+
+Visibility is not authorization. A pasted command, a stale button, or a
+command selected from an old menu must pass the same current role and
+scope checks as any other invocation. Resolve roles from the product's
+trusted identity context; never infer them from a username, chat ID,
+button label or remembered menu. If the role cannot be verified, do not
+display or execute privileged commands.
+
+**Trading Lab / 0xda Market Bot** illustrates the intended policy:
+ordinary users see a small set of shared commands, brokers see their
+additional broker commands, and authorized administrators see operational
+commands such as server status. The product owns the command list, access
+rules, and any inheritance between roles. This example does not fix the
+number of commands or grant all administrators unrestricted access.
+
 ## Context Card
 
 The shared composition adds `/context`; `/start` prepends the same card to onboarding copy. Both retain existing actor authorization. Like `/help`, `/context` bypasses the lifecycle status lookup and remains available while paused or disabled; it grants no publishing or binding capability. The card shows Prism, the chat title or surface label, surface type, chat ID, optional topic ID, and `Прив’язка Hub: не перевірена`. Rendering is bounded plain text; chat titles cannot inject new lines or Telegram markup.
