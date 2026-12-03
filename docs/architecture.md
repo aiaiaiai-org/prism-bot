@@ -27,6 +27,10 @@ flowchart TD
     ActorAdapter --> Port
 ```
 
+## Message behavior profiles
+
+[Slot UI v1](slot-ui.md) defines one edited main panel and optional independent messages. It is a cross-client contract, not a new Telegram endpoint or a requirement to share a runtime.
+
 ## Responsibilities
 
 | Layer | Owns | Must not own |
