@@ -1,6 +1,6 @@
 # Message and webhook limits
 
-Each adapter owns its own limits. Keep these three quantities separate:
+Each [channel adapter](channel-adapters.md) owns its own limits. Keep these three quantities separate:
 incoming HTTP body bytes, outgoing serialized HTTP request bytes, and the
 character limit of a particular outgoing text field. File sizes and captions
 are separate from plain-text limits. The numbers below were checked against
