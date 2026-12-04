@@ -14,14 +14,41 @@ call or shared process.
 ## How bots use it
 
 - **Rust bots** depend on the `prism-bot-core` crate ([`crates/prism-bot-core`](../crates/prism-bot-core)).
-- **Ruby bots** depend on a gem with a native wrapper over the same crate. The
-  gem keeps a convenient Ruby interface and does not reimplement Slot UI rules.
+- **Ruby bots** (Ruby 3.3 or 4.0) depend on the `aiaiaiai-prism-bot-core` gem
+  ([`gems/prism-bot-core`](../gems/prism-bot-core)), a native wrapper over the
+  same crate. It is separate from the `aiaiaiai-prism-bot` gem, so a bot gets
+  the engine without Rack, Hub or Telegram code. The gem keeps a convenient
+  Ruby interface and does not reimplement Slot UI rules.
 - **Build:** the crate and the gem are released from one tag. For the first
   client, its CI or Docker build compiles the native part, and the gem must load
   in the same image that goes to production. No registry, service or
   multi-platform package is needed at first.
 
 `Rust bot → Rust core`; `Ruby bot → Ruby gem → the same Rust core`.
+
+A Ruby bot installs the gem from a tagged checkout of this repository, because
+the extension builds against `crates/prism-bot-core`. The image needs a Rust
+toolchain and libclang at build time:
+
+```ruby
+gem "aiaiaiai-prism-bot-core",
+  git: "https://github.com/aiaiaiai-org/prism-bot", tag: "vX.Y.Z",
+  glob: "gems/prism-bot-core/*.gemspec"
+```
+
+```ruby
+step = PrismBotCore.start(PrismBotCore::Slot.new(**stored), PrismBotCore::Request.open(digest))
+until step.action.final?
+  store(step.slot.to_h)
+  outcome = perform(step.action) # the bot's Telegram adapter returns a PrismBotCore::Outcome
+  step = PrismBotCore.advance(step, outcome)
+end
+store(step.slot.to_h)
+```
+
+[`conformance/main-slot.json`](../crates/prism-bot-core/conformance/main-slot.json)
+holds the cases both the crate and the gem run, so a Ruby call and a direct
+Rust call give the same transitions.
 
 ## Ownership
 

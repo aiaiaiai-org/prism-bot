@@ -17,6 +17,11 @@
   edit one message, refresh never sends, reset pins a replacement before removing the old panel,
   a failed pin is retried on the same candidate, and an unknown send result blocks automatic
   sends. It holds no transport or storage. No bot uses it yet; the Ruby wrapper comes next.
+- `aiaiaiai-prism-bot-core`, a separate Ruby 3.3/4.0 gem with a native wrapper over
+  `prism-bot-core` (`PrismBotCore.start`, `.advance` and immutable value objects). It holds no
+  rules of its own. The crate and the gem run the same conformance cases from
+  `crates/prism-bot-core/conformance/main-slot.json`, and the crate names its triggers, actions
+  and outcomes for both. No bot uses the gem yet.
 
 - Group message observers. `Composition#observers` receive an immutable `Observation` (human
   text or caption, original date, author, chat and topic; edits flagged) for ordinary group

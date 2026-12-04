@@ -1,256 +1,85 @@
 // © 2026 aiaiaiai · aiaiaiai.org
 
-//! Main slot transitions: first open, edits, recovery and pin failures.
+//! Main slot transitions, run from the conformance cases that the Ruby gem also runs.
 
-use prism_bot_core::{Action, MainSlot, Outcome, OutcomeMismatch, Request, Step, advance, start};
+use prism_bot_core::{
+    Action, MainSlot, Outcome, OutcomeMismatch, Request, Trigger, advance, start,
+};
+use serde_json::Value;
 
-/// Runs a flow, answering each action with the next scripted outcome.
-fn run(slot: MainSlot, request: Request, outcomes: &[Outcome]) -> (Vec<Action>, Step) {
-    let mut step = start(slot, request);
-    let mut actions = vec![step.action];
-    for outcome in outcomes {
-        assert!(
-            !step.action.is_final(),
-            "no outcome expected after {:?}",
-            step.action
-        );
-        step = advance(&step, *outcome).expect("outcome answers the action");
-        actions.push(step.action);
-    }
-    assert!(
-        step.action.is_final(),
-        "flow did not finish: {:?}",
-        step.action
-    );
-    (actions, step)
-}
+const CASES: &str = include_str!("../conformance/main-slot.json");
 
-fn pinned(id: i64, fingerprint: &str) -> MainSlot {
+fn slot(value: &Value) -> MainSlot {
+    let id = |key: &str| value.get(key).and_then(Value::as_i64);
     MainSlot {
-        current: Some(id),
-        fingerprint: Some(fingerprint.into()),
-        ..MainSlot::default()
+        current: id("current"),
+        candidate: id("candidate"),
+        retired: id("retired"),
+        fingerprint: value
+            .get("fingerprint")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        send_unknown: value
+            .get("send_unknown")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    }
+}
+
+/// Splits `pin:10` into `("pin", Some(10))`.
+fn parts(code: &Value) -> (&str, Option<i64>) {
+    let code = code.as_str().expect("code is a string");
+    match code.split_once(':') {
+        Some((name, id)) => (name, Some(id.parse().expect("numeric message ID"))),
+        None => (code, None),
     }
 }
 
 #[test]
-fn first_open_sends_once_and_pins() {
-    let (actions, step) = run(
-        MainSlot::default(),
-        Request::open("a"),
-        &[Outcome::Sent(10), Outcome::Pinned],
-    );
+fn conformance_cases() {
+    let cases: Value = serde_json::from_str(CASES).expect("valid conformance JSON");
+    let cases = cases["cases"].as_array().expect("cases");
+    assert!(!cases.is_empty());
 
-    assert_eq!(actions, [Action::Send, Action::Pin(10), Action::Done]);
-    assert_eq!(step.slot, pinned(10, "a"));
-}
+    for case in cases {
+        let name = case["name"].as_str().expect("name");
+        let mut current = slot(&case["slot"]);
 
-#[test]
-fn open_and_refresh_edit_the_same_message() {
-    let (actions, step) = run(pinned(10, "a"), Request::open("b"), &[Outcome::Edited]);
-    assert_eq!(actions, [Action::Edit(10), Action::Done]);
+        for flow in case["flows"].as_array().expect("flows") {
+            let trigger = Trigger::from_name(flow["request"][0].as_str().expect("trigger"))
+                .expect("known trigger");
+            let request = Request::new(trigger, flow["request"][1].as_str().expect("fingerprint"));
 
-    let (actions, step) = run(step.slot, Request::refresh("c"), &[Outcome::Edited]);
-    assert_eq!(actions, [Action::Edit(10), Action::Done]);
-    assert_eq!(step.slot, pinned(10, "c"));
-}
+            let mut step = start(current, request);
+            let mut actions = vec![step.action];
+            for outcome in flow["outcomes"].as_array().expect("outcomes") {
+                let (kind, id) = parts(outcome);
+                let outcome = Outcome::from_parts(kind, id).expect("known outcome");
+                step = advance(&step, outcome).unwrap_or_else(|error| panic!("{name}: {error}"));
+                actions.push(step.action);
+            }
 
-#[test]
-fn unchanged_content_is_a_no_op() {
-    for request in [Request::open("a"), Request::refresh("a")] {
-        let (actions, step) = run(pinned(10, "a"), request, &[]);
-        assert_eq!(actions, [Action::Done]);
-        assert_eq!(step.slot, pinned(10, "a"));
+            let expected: Vec<Action> = flow["actions"]
+                .as_array()
+                .expect("actions")
+                .iter()
+                .map(|code| {
+                    let (kind, id) = parts(code);
+                    Action::from_parts(kind, id).expect("known action")
+                })
+                .collect();
+            assert_eq!(actions, expected, "{name}");
+            assert!(step.action.is_final(), "{name}: flow did not finish");
+            current = step.slot;
+        }
+
+        assert_eq!(current, slot(&case["slot_after"]), "{name}");
     }
-}
-
-#[test]
-fn refresh_never_creates_a_panel() {
-    let (actions, _) = run(MainSlot::default(), Request::refresh("a"), &[]);
-    assert_eq!(actions, [Action::Done]);
-
-    let (actions, step) = run(
-        pinned(10, "a"),
-        Request::refresh("b"),
-        &[Outcome::EditMissing],
-    );
-    assert_eq!(actions, [Action::Edit(10), Action::Done]);
-    assert_eq!(step.slot, MainSlot::default());
-}
-
-#[test]
-fn open_recreates_a_confirmed_missing_panel() {
-    let (actions, step) = run(
-        pinned(10, "a"),
-        Request::open("b"),
-        &[Outcome::EditMissing, Outcome::Sent(11), Outcome::Pinned],
-    );
-
-    assert_eq!(
-        actions,
-        [
-            Action::Edit(10),
-            Action::Send,
-            Action::Pin(11),
-            Action::Done
-        ]
-    );
-    assert_eq!(step.slot, pinned(11, "b"));
-}
-
-#[test]
-fn ambiguous_edit_failure_creates_nothing() {
-    let (actions, step) = run(pinned(10, "a"), Request::open("b"), &[Outcome::EditFailed]);
-
-    assert_eq!(actions, [Action::Edit(10), Action::Done]);
-    assert_eq!(step.slot, pinned(10, "a"));
-}
-
-#[test]
-fn reset_pins_the_replacement_before_removing_the_old_panel() {
-    let (actions, step) = run(
-        pinned(10, "a"),
-        Request::reset("a"),
-        &[Outcome::Sent(11), Outcome::Pinned, Outcome::Removed],
-    );
-
-    assert_eq!(
-        actions,
-        [
-            Action::Send,
-            Action::Pin(11),
-            Action::Remove(10),
-            Action::Done
-        ]
-    );
-    assert_eq!(step.slot, pinned(11, "a"));
-}
-
-#[test]
-fn reset_with_new_content_sends_it_once() {
-    let (actions, step) = run(
-        pinned(10, "a"),
-        Request::reset("b"),
-        &[Outcome::Sent(11), Outcome::Pinned, Outcome::RemoveFailed],
-    );
-
-    assert_eq!(
-        actions,
-        [
-            Action::Send,
-            Action::Pin(11),
-            Action::Remove(10),
-            Action::Done
-        ]
-    );
-    assert_eq!(step.slot, pinned(11, "b"));
-}
-
-#[test]
-fn pin_failure_keeps_the_old_panel_and_retries_the_same_candidate() {
-    let (actions, step) = run(
-        pinned(10, "a"),
-        Request::reset("a"),
-        &[Outcome::Sent(11), Outcome::PinFailed],
-    );
-    assert_eq!(actions, [Action::Send, Action::Pin(11), Action::Done]);
-    assert_eq!(step.slot.current, Some(10));
-    assert_eq!(step.slot.candidate, Some(11));
-
-    // Neither a background refresh nor another reset sends a second candidate.
-    let (actions, step) = run(step.slot, Request::refresh("a"), &[Outcome::PinFailed]);
-    assert_eq!(actions, [Action::Pin(11), Action::Done]);
-
-    let (actions, step) = run(
-        step.slot,
-        Request::reset("a"),
-        &[Outcome::Pinned, Outcome::Removed],
-    );
-    assert_eq!(actions, [Action::Pin(11), Action::Remove(10), Action::Done]);
-    assert_eq!(step.slot, pinned(11, "a"));
-}
-
-#[test]
-fn a_pinned_candidate_receives_content_that_changed_meanwhile() {
-    let slot = MainSlot {
-        current: Some(10),
-        candidate: Some(11),
-        fingerprint: Some("a".into()),
-        ..MainSlot::default()
-    };
-
-    let (actions, step) = run(
-        slot,
-        Request::refresh("b"),
-        &[Outcome::Pinned, Outcome::Removed, Outcome::Edited],
-    );
-
-    assert_eq!(
-        actions,
-        [
-            Action::Pin(11),
-            Action::Remove(10),
-            Action::Edit(11),
-            Action::Done
-        ]
-    );
-    assert_eq!(step.slot, pinned(11, "b"));
-}
-
-#[test]
-fn unknown_send_blocks_automatic_sends_until_reset() {
-    let (actions, step) = run(
-        MainSlot::default(),
-        Request::open("a"),
-        &[Outcome::SendUnknown],
-    );
-    assert_eq!(actions, [Action::Send, Action::Done]);
-    assert!(step.slot.send_unknown);
-
-    let (actions, _) = run(step.slot.clone(), Request::open("a"), &[]);
-    assert_eq!(actions, [Action::NeedsReset]);
-
-    let (actions, _) = run(step.slot.clone(), Request::refresh("a"), &[]);
-    assert_eq!(actions, [Action::Done]);
-
-    let (actions, step) = run(
-        step.slot,
-        Request::reset("a"),
-        &[Outcome::Sent(12), Outcome::Pinned],
-    );
-    assert_eq!(actions, [Action::Send, Action::Pin(12), Action::Done]);
-    assert_eq!(step.slot, pinned(12, "a"));
-}
-
-#[test]
-fn definitive_send_failure_changes_nothing() {
-    let (actions, step) = run(
-        MainSlot::default(),
-        Request::open("a"),
-        &[Outcome::SendFailed],
-    );
-
-    assert_eq!(actions, [Action::Send, Action::Done]);
-    assert_eq!(step.slot, MainSlot::default());
-}
-
-#[test]
-fn an_interrupted_replacement_finishes_its_cleanup() {
-    let slot = MainSlot {
-        retired: Some(10),
-        ..pinned(11, "a")
-    };
-
-    let (actions, step) = run(slot, Request::refresh("a"), &[Outcome::Removed]);
-
-    assert_eq!(actions, [Action::Remove(10), Action::Done]);
-    assert_eq!(step.slot, pinned(11, "a"));
 }
 
 #[test]
 fn an_outcome_must_answer_the_action() {
     let step = start(MainSlot::default(), Request::open("a"));
-
     assert_eq!(
         advance(&step, Outcome::Pinned),
         Err(OutcomeMismatch {
@@ -259,6 +88,51 @@ fn an_outcome_must_answer_the_action() {
         })
     );
 
-    let done = start(pinned(10, "a"), Request::open("a"));
+    let done = start(
+        MainSlot {
+            current: Some(10),
+            fingerprint: Some("a".into()),
+            ..MainSlot::default()
+        },
+        Request::open("a"),
+    );
     assert!(advance(&done, Outcome::Edited).is_err());
+}
+
+#[test]
+fn boundary_names_round_trip() {
+    for action in [
+        Action::Send,
+        Action::Edit(1),
+        Action::Pin(2),
+        Action::Remove(3),
+        Action::Done,
+        Action::NeedsReset,
+    ] {
+        let (name, id) = action.parts();
+        assert_eq!(Action::from_parts(name, id), Some(action));
+    }
+    for outcome in [
+        Outcome::Sent(1),
+        Outcome::SendFailed,
+        Outcome::SendUnknown,
+        Outcome::Edited,
+        Outcome::EditMissing,
+        Outcome::EditFailed,
+        Outcome::Pinned,
+        Outcome::PinFailed,
+        Outcome::Removed,
+        Outcome::RemoveFailed,
+    ] {
+        let (name, id) = outcome.parts();
+        assert_eq!(Outcome::from_parts(name, id), Some(outcome));
+    }
+    for trigger in [Trigger::Open, Trigger::Refresh, Trigger::Reset] {
+        assert_eq!(Trigger::from_name(trigger.name()), Some(trigger));
+    }
+
+    assert_eq!(Outcome::from_parts("sent", None), None);
+    assert_eq!(Outcome::from_parts("pinned", Some(1)), None);
+    assert_eq!(Action::from_parts("pin", None), None);
+    assert_eq!(Trigger::from_name("Open"), None);
 }

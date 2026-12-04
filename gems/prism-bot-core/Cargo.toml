@@ -1,0 +1,5 @@
+# © 2026 aiaiaiai · aiaiaiai.org
+
+[workspace]
+members = ["ext/prism_bot_core"]
+resolver = "3"

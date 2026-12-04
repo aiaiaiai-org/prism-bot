@@ -54,6 +54,27 @@ pub enum Trigger {
     Reset,
 }
 
+impl Trigger {
+    /// The stable name used at language boundaries: `open`, `refresh` or `reset`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Trigger::Open => "open",
+            Trigger::Refresh => "refresh",
+            Trigger::Reset => "reset",
+        }
+    }
+
+    /// The trigger with this stable name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "open" => Some(Trigger::Open),
+            "refresh" => Some(Trigger::Refresh),
+            "reset" => Some(Trigger::Reset),
+            _ => None,
+        }
+    }
+}
+
 /// A request for the main slot: the trigger and a fingerprint of the content to show.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Request {
@@ -110,6 +131,32 @@ impl Action {
     pub fn is_final(self) -> bool {
         matches!(self, Action::Done | Action::NeedsReset)
     }
+
+    /// The stable name used at language boundaries, and the message ID it targets.
+    pub fn parts(self) -> (&'static str, Option<MessageId>) {
+        match self {
+            Action::Send => ("send", None),
+            Action::Edit(id) => ("edit", Some(id)),
+            Action::Pin(id) => ("pin", Some(id)),
+            Action::Remove(id) => ("remove", Some(id)),
+            Action::Done => ("done", None),
+            Action::NeedsReset => ("needs_reset", None),
+        }
+    }
+
+    /// The action with this stable name and message ID; the ID must be present exactly when
+    /// the action targets a message.
+    pub fn from_parts(name: &str, id: Option<MessageId>) -> Option<Self> {
+        match (name, id) {
+            ("send", None) => Some(Action::Send),
+            ("edit", Some(id)) => Some(Action::Edit(id)),
+            ("pin", Some(id)) => Some(Action::Pin(id)),
+            ("remove", Some(id)) => Some(Action::Remove(id)),
+            ("done", None) => Some(Action::Done),
+            ("needs_reset", None) => Some(Action::NeedsReset),
+            _ => None,
+        }
+    }
 }
 
 /// The normalized result of the action the bot just performed.
@@ -135,6 +182,42 @@ pub enum Outcome {
     Removed,
     /// The former panel could not be removed. The engine does not retry.
     RemoveFailed,
+}
+
+impl Outcome {
+    /// The stable name used at language boundaries, and the sent message ID.
+    pub fn parts(self) -> (&'static str, Option<MessageId>) {
+        match self {
+            Outcome::Sent(id) => ("sent", Some(id)),
+            Outcome::SendFailed => ("send_failed", None),
+            Outcome::SendUnknown => ("send_unknown", None),
+            Outcome::Edited => ("edited", None),
+            Outcome::EditMissing => ("edit_missing", None),
+            Outcome::EditFailed => ("edit_failed", None),
+            Outcome::Pinned => ("pinned", None),
+            Outcome::PinFailed => ("pin_failed", None),
+            Outcome::Removed => ("removed", None),
+            Outcome::RemoveFailed => ("remove_failed", None),
+        }
+    }
+
+    /// The outcome with this stable name; only `sent` carries a message ID.
+    pub fn from_parts(name: &str, id: Option<MessageId>) -> Option<Self> {
+        let outcome = match name {
+            "sent" => return id.map(Outcome::Sent),
+            "send_failed" => Outcome::SendFailed,
+            "send_unknown" => Outcome::SendUnknown,
+            "edited" => Outcome::Edited,
+            "edit_missing" => Outcome::EditMissing,
+            "edit_failed" => Outcome::EditFailed,
+            "pinned" => Outcome::Pinned,
+            "pin_failed" => Outcome::PinFailed,
+            "removed" => Outcome::Removed,
+            "remove_failed" => Outcome::RemoveFailed,
+            _ => return None,
+        };
+        id.is_none().then_some(outcome)
+    }
 }
 
 /// One step of a flow: the state to store, the request being served and the next action.

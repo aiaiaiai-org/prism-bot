@@ -1,0 +1,19 @@
+# © 2026 aiaiaiai · aiaiaiai.org
+
+[package]
+name = "prism_bot_core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Native Ruby binding for prism-bot-core"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+magnus = "0.9"
+prism-bot-core = { path = "../../../../crates/prism-bot-core" }
+
+[lints.rust]
+unsafe_code = "forbid"

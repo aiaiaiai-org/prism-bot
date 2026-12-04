@@ -1,0 +1,117 @@
+{
+  "description": "Main slot conformance cases. Each flow starts from the slot left by the previous flow. Actions: send, edit:ID, pin:ID, remove:ID, done, needs_reset. Outcomes: sent:ID, send_failed, send_unknown, edited, edit_missing, edit_failed, pinned, pin_failed, removed, remove_failed. Omitted slot fields are null, and send_unknown is false.",
+  "cases": [
+    {
+      "name": "first open sends once and pins",
+      "slot": {},
+      "flows": [
+        {"request": ["open", "a"], "outcomes": ["sent:10", "pinned"], "actions": ["send", "pin:10", "done"]}
+      ],
+      "slot_after": {"current": 10, "fingerprint": "a"}
+    },
+    {
+      "name": "open and refresh edit the same message",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["open", "b"], "outcomes": ["edited"], "actions": ["edit:10", "done"]},
+        {"request": ["refresh", "c"], "outcomes": ["edited"], "actions": ["edit:10", "done"]}
+      ],
+      "slot_after": {"current": 10, "fingerprint": "c"}
+    },
+    {
+      "name": "unchanged content is a no-op",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["open", "a"], "outcomes": [], "actions": ["done"]},
+        {"request": ["refresh", "a"], "outcomes": [], "actions": ["done"]}
+      ],
+      "slot_after": {"current": 10, "fingerprint": "a"}
+    },
+    {
+      "name": "refresh never creates a panel",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["refresh", "b"], "outcomes": ["edit_missing"], "actions": ["edit:10", "done"]},
+        {"request": ["refresh", "b"], "outcomes": [], "actions": ["done"]}
+      ],
+      "slot_after": {}
+    },
+    {
+      "name": "open recreates a confirmed missing panel",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["open", "b"], "outcomes": ["edit_missing", "sent:11", "pinned"], "actions": ["edit:10", "send", "pin:11", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "b"}
+    },
+    {
+      "name": "ambiguous edit failure creates nothing",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["open", "b"], "outcomes": ["edit_failed"], "actions": ["edit:10", "done"]}
+      ],
+      "slot_after": {"current": 10, "fingerprint": "a"}
+    },
+    {
+      "name": "reset pins the replacement before removing the old panel",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["reset", "a"], "outcomes": ["sent:11", "pinned", "removed"], "actions": ["send", "pin:11", "remove:10", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "a"}
+    },
+    {
+      "name": "reset with new content sends it once",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["reset", "b"], "outcomes": ["sent:11", "pinned", "remove_failed"], "actions": ["send", "pin:11", "remove:10", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "b"}
+    },
+    {
+      "name": "pin failure keeps the old panel and retries the same candidate",
+      "slot": {"current": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["reset", "a"], "outcomes": ["sent:11", "pin_failed"], "actions": ["send", "pin:11", "done"]},
+        {"request": ["refresh", "a"], "outcomes": ["pin_failed"], "actions": ["pin:11", "done"]},
+        {"request": ["reset", "a"], "outcomes": ["pinned", "removed"], "actions": ["pin:11", "remove:10", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "a"}
+    },
+    {
+      "name": "a pinned candidate receives content that changed meanwhile",
+      "slot": {"current": 10, "candidate": 11, "fingerprint": "a"},
+      "flows": [
+        {"request": ["refresh", "b"], "outcomes": ["pinned", "removed", "edited"], "actions": ["pin:11", "remove:10", "edit:11", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "b"}
+    },
+    {
+      "name": "unknown send blocks automatic sends until reset",
+      "slot": {},
+      "flows": [
+        {"request": ["open", "a"], "outcomes": ["send_unknown"], "actions": ["send", "done"]},
+        {"request": ["open", "a"], "outcomes": [], "actions": ["needs_reset"]},
+        {"request": ["refresh", "a"], "outcomes": [], "actions": ["done"]},
+        {"request": ["reset", "a"], "outcomes": ["sent:12", "pinned"], "actions": ["send", "pin:12", "done"]}
+      ],
+      "slot_after": {"current": 12, "fingerprint": "a"}
+    },
+    {
+      "name": "definitive send failure changes nothing",
+      "slot": {},
+      "flows": [
+        {"request": ["open", "a"], "outcomes": ["send_failed"], "actions": ["send", "done"]}
+      ],
+      "slot_after": {}
+    },
+    {
+      "name": "an interrupted replacement finishes its cleanup",
+      "slot": {"current": 11, "retired": 10, "fingerprint": "a"},
+      "flows": [
+        {"request": ["refresh", "a"], "outcomes": ["removed"], "actions": ["remove:10", "done"]}
+      ],
+      "slot_after": {"current": 11, "fingerprint": "a"}
+    }
+  ]
+}
