@@ -1,0 +1,15 @@
+# © 2026 aiaiaiai · aiaiaiai.org
+
+[package]
+name = "prism-bot-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Message lifecycle rules shared by Prism bots: decides the next action for a slot"
+publish = false
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"

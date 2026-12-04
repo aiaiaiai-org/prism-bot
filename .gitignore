@@ -9,3 +9,4 @@
 /tmp/*
 !/tmp/.keep
 /vendor/bundle
+/crates/*/target

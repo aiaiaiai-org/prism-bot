@@ -11,6 +11,11 @@
 
 ### Added
 
+- `prism-bot-core`, a Rust crate with the main-slot rules of Slot UI: open and background refresh
+  edit one message, refresh never sends, reset pins a replacement before removing the old panel,
+  a failed pin is retried on the same candidate, and an unknown send result blocks automatic
+  sends. It holds no transport or storage. No bot uses it yet; the Ruby wrapper comes next.
+
 - Group message observers. `Composition#observers` receive an immutable `Observation` (human
   text or caption, original date, author, chat and topic; edits flagged) for ordinary group
   messages, before actor authorization and without changing command handling. Private updates,
