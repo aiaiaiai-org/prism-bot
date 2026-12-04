@@ -42,7 +42,8 @@ module PrismBotCore
   end
 
   # `type` is `:sent` (with the new `message_id`), `:send_failed`, `:send_unknown`, `:edited`,
-  # `:edit_missing`, `:edit_failed`, `:pinned`, `:pin_failed`, `:removed` or `:remove_failed`.
+  # `:edit_missing`, `:edit_failed`, `:pinned`, `:pin_failed`, `:pin_missing`, `:removed` or
+  # `:remove_failed`.
   Outcome = Data.define(:type, :message_id) do
     def initialize(type:, message_id: nil)
       super

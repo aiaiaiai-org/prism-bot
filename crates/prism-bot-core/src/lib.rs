@@ -178,6 +178,8 @@ pub enum Outcome {
     Pinned,
     /// The pin failed.
     PinFailed,
+    /// The provider definitively reported that the message to pin is gone.
+    PinMissing,
     /// The former panel was removed.
     Removed,
     /// The former panel could not be removed. The engine does not retry.
@@ -196,6 +198,7 @@ impl Outcome {
             Outcome::EditFailed => ("edit_failed", None),
             Outcome::Pinned => ("pinned", None),
             Outcome::PinFailed => ("pin_failed", None),
+            Outcome::PinMissing => ("pin_missing", None),
             Outcome::Removed => ("removed", None),
             Outcome::RemoveFailed => ("remove_failed", None),
         }
@@ -212,6 +215,7 @@ impl Outcome {
             "edit_failed" => Outcome::EditFailed,
             "pinned" => Outcome::Pinned,
             "pin_failed" => Outcome::PinFailed,
+            "pin_missing" => Outcome::PinMissing,
             "removed" => Outcome::Removed,
             "remove_failed" => Outcome::RemoveFailed,
             _ => return None,
@@ -306,6 +310,15 @@ pub fn advance(step: &Step, outcome: Outcome) -> Result<Step, OutcomeMismatch> {
         }
         // Keep the candidate and the old panel; a later open or refresh pins the same candidate.
         (Action::Pin(_), Outcome::PinFailed) => Action::Done,
+        // A gone candidate is dropped, so a later reset can send a new one. The flow ends here,
+        // and the content of the current panel is no longer known, so the next request edits it.
+        (Action::Pin(id), Outcome::PinMissing) => {
+            if slot.candidate == Some(id) {
+                slot.candidate = None;
+            }
+            slot.fingerprint = None;
+            Action::Done
+        }
 
         (Action::Remove(_), Outcome::Removed | Outcome::RemoveFailed) => {
             slot.retired = None;

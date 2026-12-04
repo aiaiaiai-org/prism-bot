@@ -13,6 +13,8 @@
 
 ### Added
 
+- `prism-bot-core` outcome `pin_missing`: a candidate the provider reports gone is dropped, so a
+  later reset sends a new one instead of retrying the pin forever.
 - `prism-bot-core`, a Rust crate with the main-slot rules of Slot UI: open and background refresh
   edit one message, refresh never sends, reset pins a replacement before removing the old panel,
   a failed pin is retried on the same candidate, and an unknown send result blocks automatic

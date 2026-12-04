@@ -1,5 +1,5 @@
 {
-  "description": "Main slot conformance cases. Each flow starts from the slot left by the previous flow. Actions: send, edit:ID, pin:ID, remove:ID, done, needs_reset. Outcomes: sent:ID, send_failed, send_unknown, edited, edit_missing, edit_failed, pinned, pin_failed, removed, remove_failed. Omitted slot fields are null, and send_unknown is false.",
+  "description": "Main slot conformance cases. Each flow starts from the slot left by the previous flow. Actions: send, edit:ID, pin:ID, remove:ID, done, needs_reset. Outcomes: sent:ID, send_failed, send_unknown, edited, edit_missing, edit_failed, pinned, pin_failed, pin_missing, removed, remove_failed. Omitted slot fields are null, and send_unknown is false.",
   "cases": [
     {
       "name": "first open sends once and pins",
@@ -77,6 +77,24 @@
         {"request": ["reset", "a"], "outcomes": ["pinned", "removed"], "actions": ["pin:11", "remove:10", "done"]}
       ],
       "slot_after": {"current": 11, "fingerprint": "a"}
+    },
+    {
+      "name": "a candidate that is gone is dropped and a reset replaces it",
+      "slot": {"current": 10, "candidate": 11, "fingerprint": "a"},
+      "flows": [
+        {"request": ["reset", "a"], "outcomes": ["pin_missing"], "actions": ["pin:11", "done"]},
+        {"request": ["reset", "a"], "outcomes": ["sent:12", "pinned", "removed"], "actions": ["send", "pin:12", "remove:10", "done"]}
+      ],
+      "slot_after": {"current": 12, "fingerprint": "a"}
+    },
+    {
+      "name": "an open after a gone candidate edits the current panel",
+      "slot": {"current": 10, "candidate": 11, "fingerprint": "a"},
+      "flows": [
+        {"request": ["open", "a"], "outcomes": ["pin_missing"], "actions": ["pin:11", "done"]},
+        {"request": ["open", "a"], "outcomes": ["edited"], "actions": ["edit:10", "done"]}
+      ],
+      "slot_after": {"current": 10, "fingerprint": "a"}
     },
     {
       "name": "a pinned candidate receives content that changed meanwhile",
