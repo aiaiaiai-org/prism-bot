@@ -10,3 +10,6 @@
 !/tmp/.keep
 /vendor/bundle
 /crates/*/target
+/gems/*/target
+/gems/*/tmp
+/gems/*/lib/**/*.so
