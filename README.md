@@ -132,6 +132,18 @@ The current Telegram publication handler creates a `post` variant only. Story an
 media input are not simulated: live provider composition is a separate Prism/Hub
 increment.
 
+## Shared message lifecycle
+
+[`crates/prism-bot-core`](crates/prism-bot-core) is the one implementation of the
+Slot UI main-slot rules: given the stored slot and the last outcome, it decides
+whether to send, edit, pin or remove a panel. It does no I/O. Rust bots depend on
+it directly; Ruby bots will use it through a native gem wrapper. See
+[Prism Bot shared core](docs/shared-core.md).
+
+```bash
+cargo test --manifest-path crates/prism-bot-core/Cargo.toml
+```
+
 ## Channel adapters
 
 See the proposed [channel adapter boundary](docs/channel-adapters.md) and [provider message and webhook limits](docs/message-limits.md).

@@ -36,33 +36,14 @@ edit an auxiliary item to a final state or remove it, as appropriate.
 
 No slot owns authorization, product data, or real-world event logic. The
 engine handles message identity, ordering, updates, and cleanup. Product
-code supplies content, lifecycle, permissions, and scope. [Command scope](telegram-surface-context.md#command-scope) is a separate policy. This contract does not require Ruby and Rust
-to execute inside one another.
+code supplies content, lifecycle, permissions, and scope. [Command scope](telegram-surface-context.md#command-scope) is a separate policy.
 
-## Proposed runtime choices
+## Runtime
 
-- **Prism Bot and Prism Hubot: Ruby.** Hubot already composes Prism Bot as
-  a Ruby gem. Extend that composition rather than reimplementing its
-  Telegram adapter, command routing, or group policy. The current Hubot is
-  a group Whisper client; this profile does not add a private accounts UI.
-- **HUA Bot: Rust.** Keep the current runtime and its adapter to Prism Hub.
-  Apply the common message behavior locally. Passing the same conformance
-  cases does not mean the bot runs the Ruby gem, and the shared profile
-  must not absorb HUA product policy.
-- **0x1 Bot: Rust.** Keep the existing Telegram client and its integration
-  with the Rust 0x1 ecosystem. Slot UI applies to the private panel; a
-  group or zone policy remains separate.
-- **Trading Lab and new bots:** start with the stack they already depend on.
-  Prefer Ruby for a concrete client of the Prism Bot gem, Rust for a
-  client that depends on an existing Rust runtime or domain library.
-  Do not migrate a bot simply to adopt a behavior profile.
-
-Prism Bot owns the versioned written profile and, in a later change, a
-shared set of language-neutral conformance fixtures. Each runtime owns its
-adapter and should run the same cases using a fake transport before
-adoption. No FFI, shared bot process, or rewrite is required. Introduce
-an inter-process API only if a product later needs a shared running
-service, not merely to share these rules.
+One implementation enforces these rules: the `prism-bot-core` Rust crate,
+used directly by Rust bots and through a native gem wrapper by Ruby bots.
+See [Prism Bot shared core](shared-core.md). Products keep their own
+runtime, adapters and domain rules; the shared profile never absorbs them.
 
 ## Product examples
 
