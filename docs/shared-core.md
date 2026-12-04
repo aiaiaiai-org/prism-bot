@@ -78,7 +78,8 @@ after every step.
 - **Reset** (for example `/bank reset`) sends a visible replacement. The new
   message is stored as a candidate and pinned; only after the pin succeeds is
   the former panel removed. If the pin fails, the former panel stays and the
-  next request retries the pin of the same candidate.
+  next request retries the pin of the same candidate. If the provider reports
+  the candidate gone, it is dropped and the next reset sends a new one.
 - A send with an unknown result is never followed by another automatic send;
   Open answers `NeedsReset` until the person resets.
 - An ambiguous edit failure creates nothing.

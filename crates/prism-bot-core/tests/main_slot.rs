@@ -121,6 +121,7 @@ fn boundary_names_round_trip() {
         Outcome::EditFailed,
         Outcome::Pinned,
         Outcome::PinFailed,
+        Outcome::PinMissing,
         Outcome::Removed,
         Outcome::RemoveFailed,
     ] {
