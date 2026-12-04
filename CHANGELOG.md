@@ -4,6 +4,8 @@
 
 ### Changed
 
+- Rack moved from 3.2.8 to 3.2.9, which fixes three multipart parser advisories
+  (GHSA-frgv-948x-h96g, GHSA-r243-pfwh-7rpx, GHSA-58mf-c3jj-277p) that fail the dependency audit.
 - Pinned Hub contract moved from `0.1.0-alpha.8` to `0.1.0-alpha.10` (Hub `7462ba7`). The
   additions are alert subscriptions (`alert_subscriptions:*`) and the Telegram surface bind
   endpoint with an optional `bot_instance_id`. This bot uses none of them, so the generated
