@@ -13,6 +13,12 @@
 
 ### Added
 
+- `prism-bot-core::command`: a plain-text command renderer that keeps the localized header first,
+  declared surface capabilities, and `gate`, which checks every main-slot step against the
+  invocation revision, privacy and those capabilities. It decides no actions of its own: an
+  unknown send still ends in `needs_reset`, and an edit on a non-editable surface is refused or,
+  by explicit policy, becomes a reset. Refusals have stable names for the language boundary. No
+  bot or binding uses it yet.
 - `prism-bot-core` outcome `pin_missing`: a candidate the provider reports gone is dropped, so a
   later reset sends a new one instead of retrying the pin forever.
 - `prism-bot-core`, a Rust crate with the main-slot rules of Slot UI: open and background refresh
