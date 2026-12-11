@@ -20,6 +20,8 @@
 //! assert_eq!(step.slot.current, Some(42));
 //! ```
 
+pub mod command;
+
 use std::fmt;
 
 /// A provider message ID. The engine only compares and returns it.
