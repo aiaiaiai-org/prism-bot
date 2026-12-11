@@ -5,8 +5,11 @@
 /// Localized metadata supplied by the product.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommandDescriptor {
+    /// Command name without the leading slash.
     pub command: String,
+    /// Short localized title shown in the header.
     pub title: String,
+    /// Localized usage instructions shown under the header.
     pub instructions: String,
 }
 
@@ -23,30 +26,44 @@ impl CommandDescriptor {
 /// Delivery capabilities must be declared by the adapter, not inferred from the provider name.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Capabilities {
+    /// A delivered message can be edited in place.
     pub edit: bool,
+    /// A delivered message can be pinned.
     pub pin: bool,
+    /// A delivered message can be deleted.
     pub delete: bool,
+    /// The surface supports interactive elements such as buttons.
     pub interactive: bool,
+    /// The surface can reply privately to the requester.
     pub private_reply: bool,
 }
 
 /// Explicit policy for an already delivered response on a non-editable surface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditFallback {
+    /// Refuse to deliver when the message cannot be edited.
     Reject,
+    /// Send a new message in place of the edit.
     SendReplacement,
 }
 
+/// What the adapter should do with a command response.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Delivery {
+    /// Send a new message.
     Send,
+    /// Edit the existing message.
     Edit,
+    /// The surface lacks a capability the request requires.
     Unsupported,
+    /// The requested revision is older than the current one.
     Stale,
+    /// The existing message already shows this content.
     Unchanged,
 }
 
 impl Delivery {
+    /// Stable lowercase name for logs and the language boundary.
     pub fn name(self) -> &'static str {
         match self {
             Self::Send => "send",
@@ -144,7 +161,15 @@ mod tests {
             Delivery::Unsupported
         );
         assert_eq!(
-            plan(2, 2, true, false, false, none, EditFallback::SendReplacement),
+            plan(
+                2,
+                2,
+                true,
+                false,
+                false,
+                none,
+                EditFallback::SendReplacement
+            ),
             Delivery::Send
         );
     }
