@@ -5,6 +5,10 @@ Prism. The first executable module is a Telegram webhook application that
 consumes the versioned Prism Hub API and never calls Prism, Meta, or another
 publication provider directly.
 
+## Target Prism boundary (migration plan)
+
+The [canonical Prism ecosystem contract](https://github.com/aiaiaiai-org/prism/blob/master/docs/ecosystem.md) makes Signal the operational ingress for external observations and authenticated client requests. Prism Bot remains the reusable messaging UI and composition library: verify incoming webhook context, expose interaction handlers, and express a client request without claiming identity or publishing rights. Hub alone orchestrates cross-component service calls and state, consults AIS for human identity and authorized account grants, and sends typed work to processors and Porter. Publish is the sole external publication adapter in the target, receiving only the scoped credential envelope brokered by Hub; bot clients must not receive that envelope or bypass Hub. Local reusable libraries are permitted; direct sibling-runtime calls are not. The current direct Hub API client and Hub-to-bot Telegram sender documented below are transitional. The Threads publishing path starts on Publish; Telegram transport migrates later. Ordinary ephemeral interaction replies in a client are not permission to publish to a managed account. Today the bot sends those replies (for example to `/help` and `/status`) through the Bot API itself; whether that stays a client's own reply surface in the target, or also moves behind Publish, is not decided yet. No migration is claimed as implemented by this description.
+
 This foundation provides:
 
 - a reusable Ruby gem and Rack application;
